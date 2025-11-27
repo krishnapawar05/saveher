@@ -1,0 +1,89 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper function to check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Helper function to get user role
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+    
+    // Helper function to check if user is admin
+    function isAdmin() {
+      return isAuthenticated() && getUserRole() == 'admin';
+    }
+    
+    // Helper function to check if user owns the resource
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    // Helper function to check if user is a contact for the session
+    function isContact(userId) {
+      let userData = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let targetUserData = get(/databases/$(database)/documents/users/$(userId)).data;
+      // Check if current user's email/phone is in target user's contacts
+      return userData.email in targetUserData.contacts || 
+             userData.phone in targetUserData.contacts;
+    }
+
+    // Users collection
+    match /users/{userId} {
+      // Users can read their own data
+      allow read: if isOwner(userId);
+      // Users can update their own data
+      allow update: if isOwner(userId);
+      // Only admins can create/delete users (or during signup via cloud function)
+      allow create: if isAuthenticated();
+      allow delete: if isAdmin();
+    }
+
+    // SOS Sessions collection
+    match /sos_sessions/{sessionId} {
+      // Users can read their own sessions
+      allow read: if isOwner(resource.data.userId) || 
+                     isAdmin() || 
+                     isContact(resource.data.userId);
+      
+      // Only cloud functions can create/update sessions
+      // Users cannot directly write to sos_sessions
+      allow create: if false;
+      allow update: if false;
+      allow delete: if isAdmin();
+
+      // Locations subcollection
+      match /locations/{locationId} {
+        allow read: if isOwner(get(/databases/$(database)/documents/sos_sessions/$(sessionId)).data.userId) ||
+                         isAdmin() ||
+                         isContact(get(/databases/$(database)/documents/sos_sessions/$(sessionId)).data.userId);
+        allow write: if false; // Only cloud functions
+      }
+
+      // Audio subcollection
+      match /audio/{audioId} {
+        allow read: if isOwner(get(/databases/$(database)/documents/sos_sessions/$(sessionId)).data.userId) ||
+                         isAdmin() ||
+                         isContact(get(/databases/$(database)/documents/sos_sessions/$(sessionId)).data.userId);
+        allow write: if false; // Only cloud functions
+      }
+
+      // Events subcollection
+      match /events/{eventId} {
+        allow read: if isOwner(get(/databases/$(database)/documents/sos_sessions/$(sessionId)).data.userId) ||
+                         isAdmin() ||
+                         isContact(get(/databases/$(database)/documents/sos_sessions/$(sessionId)).data.userId);
+        allow write: if false; // Only cloud functions
+      }
+    }
+
+    // SOS Beacons collection (for sendBeacon fallback)
+    match /sos_beacons/{beaconId} {
+      allow read: if isAdmin();
+      allow write: if false; // Only cloud functions
+    }
+  }
+}
+

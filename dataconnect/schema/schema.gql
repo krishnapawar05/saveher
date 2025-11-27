@@ -1,0 +1,40 @@
+type User @table {
+  displayName: String!
+  email: String!
+  phoneNumber: String!
+  createdAt: Timestamp!
+  photoUrl: String
+}
+
+type EmergencyContact @table {
+  name: String!
+  phoneNumber: String!
+  createdAt: Timestamp!
+  user: User!
+  email: String
+}
+
+type SOSAlert @table {
+  timestamp: Timestamp!
+  latitude: Float!
+  longitude: Float!
+  status: String!
+  user: User!
+  customMessage: String
+  audioRecordingUrl: String
+}
+
+type Setting @table {
+  settingName: String!
+  settingValue: String!
+  user: User!
+  description: String
+}
+
+type AlertRecipient @table(key: ["sosAlert", "emergencyContact"]) {
+  receivedAt: Timestamp!
+  acknowledged: Boolean!
+  sosAlert: SOSAlert!
+  emergencyContact: EmergencyContact!
+  acknowledgedAt: Timestamp
+}
