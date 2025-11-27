@@ -178,9 +178,6 @@ Update the police API endpoint in Cloud Functions config for real integration.
 - **Shake not detected**: Request device motion permission
 - **PWA not installing**: Check manifest.json and service worker
 
-## 📄 License
-
-This project is created for hackathon purposes.
 
 ## 🙏 Acknowledgments
 
